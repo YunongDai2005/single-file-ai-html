@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Note Tidier · Single-File AI HTML Starter</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #faf8f4;
+      --ink: #191816;
+      --muted: #66625b;
+      --line: #ded9cf;
+      --surface: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 56px 20px 80px;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main { max-width: 620px; margin: 0 auto; }
+    h1 {
+      margin: 0 0 8px;
+      font: 600 30px/1.22 Georgia, "Iowan Old Style", "Times New Roman", serif;
+      letter-spacing: -0.01em;
+    }
+    .lede { margin: 0 0 28px; color: var(--muted); font-size: 15px; }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    textarea {
+      width: 100%;
+      min-height: 148px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      resize: vertical;
+    }
+    textarea:focus { outline: 1px solid var(--ink); border-color: var(--ink); }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    button#run-btn {
+      padding: 9px 18px;
+      border: 1px solid var(--ink);
+      border-radius: 6px;
+      background: var(--ink);
+      color: var(--paper);
+      font: 500 14px/1.2 inherit;
+      cursor: pointer;
+    }
+    button#run-btn:disabled { opacity: 0.5; cursor: default; }
+    .status { font-size: 13px; color: var(--muted); }
+    section#output-wrap {
+      margin-top: 28px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+    section#output-wrap[hidden] { display: none; }
+    .output {
+      margin: 0;
+      white-space: pre-wrap;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+    footer {
+      margin-top: 44px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    footer a { color: inherit; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Note Tidier</h1>
+    <p class="lede">
+      Paste rough meeting notes or scattered thoughts and turn them into a clean checklist.
+      Runs from a single static HTML file with no backend server and no API key prompt.
+    </p>
+
+    <label for="notes">Rough notes</label>
+    <textarea id="notes" maxlength="2400">talked w/ sam after lunch — launch page copy still feels too wordy, need mobile check on iphone se before friday, maybe cut the pricing FAQ for now and ask maria if the demo gif is ready</textarea>
+
+    <div class="actions">
+      <button id="run-btn" type="button">Tidy notes</button>
+      <span id="mark"></span>
+      <span id="status" class="status" role="status"></span>
+    </div>
+
+    <section id="output-wrap" hidden>
+      <label>Clean summary &amp; action items</label>
+      <p id="output" class="output"></p>
+    </section>
+
+    <footer>
+      Single-file static HTML starter ·
+      <a href="https://github.com/YunongDai2005/single-file-ai-html">View template on GitHub</a> ·
+      <a href="https://4o2.org">4o2.org</a>
+    </footer>
+  </main>
+
+  <script src="https://4o2.org/4o2.js"></script>
+  <script>
+    // 1. On localhost (127.0.0.1 / localhost), leave APP_ID and TASK_ID empty to test right away.
+    // 2. Before publishing to GitHub Pages, register your public URL at https://4o2.org/register
+    //    and paste your two public IDs below. Never put a secret provider API key in HTML.
+    const DEMO_ORIGIN = "https://yunongdai2005.github.io";
+    const APP_ID = window.location.origin === DEMO_ORIGIN ? "7071bb7d-7647-404b-9c21-4ecd52d5de74" : "";
+    const TASK_ID = window.location.origin === DEMO_ORIGIN ? "69f1e3d9-8fad-4551-aab5-e77a9e9a6f62" : "";
+
+    const ai = APP_ID
+      ? O4O2.connect({ appId: APP_ID, slotId: TASK_ID, attribution: "#mark" })
+      : O4O2.connect({ attribution: "#mark" });
+
+    const notesEl = document.getElementById("notes");
+    const runBtn = document.getElementById("run-btn");
+    const statusEl = document.getElementById("status");
+    const outputWrap = document.getElementById("output-wrap");
+    const outputEl = document.getElementById("output");
+
+    runBtn.addEventListener("click", async () => {
+      const text = notesEl.value.trim();
+      if (!text) {
+        statusEl.textContent = "Paste a note first.";
+        return;
+      }
+
+      runBtn.disabled = true;
+      statusEl.textContent = "Running...";
+
+      try {
+        const result = await ai.run(text, { autoAuthorize: true });
+        outputEl.textContent = result.outputText;
+        outputWrap.hidden = false;
+        statusEl.textContent = "";
+      } catch (err) {
+        statusEl.textContent = err && err.message ? err.message : "Canceled or unavailable.";
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
