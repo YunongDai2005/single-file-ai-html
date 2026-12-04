@@ -122,12 +122,13 @@
     // 1. On localhost (127.0.0.1 / localhost), leave APP_ID and TASK_ID empty to test right away.
     // 2. Before publishing to GitHub Pages, register your public URL at https://4o2.org/register
     //    and paste your two public IDs below. Never put a secret provider API key in HTML.
-    const DEMO_ORIGIN = "https://yunongdai2005.github.io";
-    const APP_ID = window.location.origin === DEMO_ORIGIN ? "7071bb7d-7647-404b-9c21-4ecd52d5de74" : "";
-    const TASK_ID = window.location.origin === DEMO_ORIGIN ? "69f1e3d9-8fad-4551-aab5-e77a9e9a6f62" : "";
+    const DEMO_APP_ID = "7071bb7d-7647-404b-9c21-4ecd52d5de74";
+    const APP_ID = "7071bb7d-7647-404b-9c21-4ecd52d5de74";
+    const TASK_ID = "69f1e3d9-8fad-4551-aab5-e77a9e9a6f62";
 
-    const ai = APP_ID
-      ? O4O2.connect({ appId: APP_ID, slotId: TASK_ID, attribution: "#mark" })
+    const useIds = APP_ID && (APP_ID !== DEMO_APP_ID || window.location.origin === "https://yunongdai2005.github.io");
+    const ai = useIds
+      ? O4O2.connect({ appId: APP_ID, taskId: TASK_ID, attribution: "#mark" })
       : O4O2.connect({ attribution: "#mark" });
 
     const notesEl = document.getElementById("notes");
@@ -152,7 +153,11 @@
         outputWrap.hidden = false;
         statusEl.textContent = "";
       } catch (err) {
-        statusEl.textContent = err && err.message ? err.message : "Canceled or unavailable.";
+        if (err && err.status === 429 && err.retryAfterSeconds) {
+          statusEl.textContent = "Shared capacity is busy. Try again in " + err.retryAfterSeconds + "s.";
+        } else {
+          statusEl.textContent = err && err.message ? err.message : "Canceled or unavailable.";
+        }
       } finally {
         runBtn.disabled = false;
       }
