@@ -8,10 +8,10 @@ This template contains one self-contained [`index.html`](index.html) file. There
 
 ## How it works
 
-Instead of hardcoding a secret key in browser JavaScript, [`index.html`](index.html) loads [`https://4o2.org/4o2.js`](https://4o2.org), a free, open, non-commercial passkey gateway for bounded client-side AI tasks:
+Instead of hardcoding a secret key in browser JavaScript, [`index.html`](index.html) loads [`https://4o2.org/4o2.js`](https://4o2.org), a free, open, non-commercial gateway for small, interactive AI tasks.
 
-- Visitors click your action button and verify once with a device passkey (no email address required).
-- Prompts run in memory on shared free capacity (`store: false` upstream, zero prompt or IP logging).
+- Light tasks start silently when visitors click. They use a single public task ID.
+- 4O2 forwards inputs to the selected model provider and keeps no inference prompts or raw IP logs. [Privacy](https://4o2.org/privacy)
 - Your static HTML file stays safe to publish on GitHub Pages, Cloudflare Pages, Netlify, or Neocities.
 
 ## Publish your own in 60 seconds
@@ -21,7 +21,7 @@ Instead of hardcoding a secret key in browser JavaScript, [`index.html`](index.h
 Click **Use this template** above, clone your new repo, replace the UI in `index.html` with your own tool idea, and paste this into Cursor, Claude Code, or Windsurf:
 
 ```text
-Connect index.html to https://4o2.org so visitors on my GitHub Pages URL can run the AI action without pasting an API key.
+Connect index.html to https://4o2.org with one task ID so visitors can run this light task silently. Use URL-free registration and replace the demo TASK_ID with my own.
 ```
 
 ### Option B: Do it by hand (3 steps)
@@ -30,17 +30,19 @@ Connect index.html to https://4o2.org so visitors on my GitHub Pages URL can run
    ```sh
    python3 -m http.server 8000 --bind 127.0.0.1
    ```
-   Open `http://127.0.0.1:8000`. Clicking the button provisions a temporary local task automatically.
+   Open `http://127.0.0.1:8000`. The button sets up a local-development task automatically and runs it through the shared pool.
 
 2. **Turn on GitHub Pages**:
    In your repository on GitHub, open **Settings → Pages**, set **Source** to `Deploy from a branch`, and choose `main` / `/ (root)`.
 
-3. **Register your public URL**:
-   Paste `https://<your-username>.github.io/<your-repo>/` into [4o2.org/register](https://4o2.org/register), copy the two public IDs (`appId` and `taskId`), and paste them into `APP_ID` and `TASK_ID` in `index.html`:
+3. **Replace the demo task ID.**
+   In [4o2.org/register](https://4o2.org/register), open **Create a task directly**, name your project, and describe what the action does. Leave the URL blank to start. Paste your own public task ID over `TASK_ID` in `index.html` and commit it to your Pages branch.
    ```js
-   const ai = O4O2.connect({ appId: "YOUR_APP_ID", slotId: "YOUR_TASK_ID" });
-   const result = await ai.run(inputText, { autoAuthorize: true });
+   const ai = O4O2.connect(TASK_ID);
+   const result = await ai.run(inputText);
    ```
+
+Adding a public project URL later gives access to more of the shared pool and enables optional Passkey features such as `ai.keep()` for cross-device saves.
 
 ## More examples (React, Chrome extensions, Godot, Unity, SwiftUI)
 

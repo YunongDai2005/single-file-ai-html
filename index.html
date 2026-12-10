@@ -119,17 +119,15 @@
 
   <script src="https://4o2.org/4o2.js"></script>
   <script>
-    // 1. On localhost (127.0.0.1 / localhost), leave APP_ID and TASK_ID empty to test right away.
-    // 2. Before publishing to GitHub Pages, register your public URL at https://4o2.org/register
-    //    and paste your two public IDs below. Never put a secret provider API key in HTML.
-    const DEMO_APP_ID = "7071bb7d-7647-404b-9c21-4ecd52d5de74";
-    const APP_ID = "7071bb7d-7647-404b-9c21-4ecd52d5de74";
+    // On localhost, the demo ID is ignored and the task is set up on first click.
+    // For a published copy, get your own public task ID at https://4o2.org/register.
+    // The project URL is optional. Keep private credentials out of this file.
+    const DEMO_TASK_ID = "69f1e3d9-8fad-4551-aab5-e77a9e9a6f62";
     const TASK_ID = "69f1e3d9-8fad-4551-aab5-e77a9e9a6f62";
 
-    const useIds = APP_ID && (APP_ID !== DEMO_APP_ID || window.location.origin === "https://yunongdai2005.github.io");
-    const ai = useIds
-      ? O4O2.connect({ appId: APP_ID, taskId: TASK_ID, attribution: "#mark" })
-      : O4O2.connect({ attribution: "#mark" });
+    const useTask = TASK_ID && (TASK_ID !== DEMO_TASK_ID || window.location.origin === "https://yunongdai2005.github.io");
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+    let ai;
 
     const notesEl = document.getElementById("notes");
     const runBtn = document.getElementById("run-btn");
@@ -144,11 +142,20 @@
         return;
       }
 
+      if (!useTask && !local) {
+        statusEl.textContent = "Add your own task ID in index.html.";
+        return;
+      }
+
       runBtn.disabled = true;
       statusEl.textContent = "Running...";
 
       try {
-        const result = await ai.run(text, { autoAuthorize: true });
+        ai ??= O4O2.connect({
+          ...(useTask ? { taskId: TASK_ID } : { task: "Tidy the note into a short summary and actionable next steps." }),
+          attribution: "#mark",
+        });
+        const result = await ai.run(text);
         outputEl.textContent = result.outputText;
         outputWrap.hidden = false;
         statusEl.textContent = "";
