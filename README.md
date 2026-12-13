@@ -28,7 +28,7 @@ These eight links carry only the four settings. You can also copy and import the
 
 Manual review, previews, rule changes and copying work offline once the page is open. The page loads [the 4O2 SDK](https://4o2.org/4o2.js) only when you ask for AI. Each submitted line goes through 4O2 to a model provider. Use player-visible notes and choose manual review for lines you want to keep in the tab. The private review setting controls what goes into the group message.
 
-[4O2’s project-funded pool](https://4o2.org/docs/ai-guide.md) is free for light tasks. 4O2 charges zero fees and [stores no inference prompts](https://4o2.org/privacy). The page accepts only a matching category. You can finish any remaining lines by hand.
+[4O2’s built-in shared tier](https://4o2.org/docs/ai-guide.md) covers light interactive tasks, and 4O2 [stores no inference prompts](https://4o2.org/privacy). The page accepts only a matching category. You can finish any remaining lines by hand.
 
 The two demo tasks are bound to `https://yunongdai2005.github.io`. Each has its own 500-call [trial cap](https://4o2.org/docs/trial-cap.md) with no expiration date. All four rules for a group share its cap. Manual review uses zero calls.
 
