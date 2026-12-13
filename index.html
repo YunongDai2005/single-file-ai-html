@@ -264,8 +264,8 @@
   <script>
     const CUSTOM_TASK_ID = "";
     const DEMO_ORIGIN = "https://yunongdai2005.github.io";
-    const FILM_DEMO_TASK_ID = "";
-    const TABLE_DEMO_TASK_ID = "";
+    const FILM_DEMO_TASK_ID = "86616ee2-507e-4b08-b1d8-f25c23828a2e";
+    const TABLE_DEMO_TASK_ID = "d06b84e6-35a3-4a67-b111-0ba8a471b5cb";
 
     // Label order is significant: commitment, tentative, unresolved.
     const scenes = {
@@ -707,7 +707,7 @@
         for (const [i, row] of pending.entries()) {
           status.textContent = "Sorting line " + (i + 1) + " of " + pending.length + "… Tap a category to take over.";
           const result = await ai.run(row.text, {
-            maxTokens: 32, signal: run.signal, operationId: crypto.randomUUID()
+            autoAuthorize: false, maxTokens: 32, signal: run.signal, operationId: crypto.randomUUID()
           });
           if (run.signal.aborted) return;
           const label = resultLabel(result, rule.scene);

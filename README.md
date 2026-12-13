@@ -30,6 +30,8 @@ Manual review, previews, rule changes and copying work offline once the page is 
 
 [4O2’s project-funded pool](https://4o2.org/docs/ai-guide.md) is free for light tasks. 4O2 charges zero fees and [stores no inference prompts](https://4o2.org/privacy). The page accepts only a matching category. You can finish any remaining lines by hand.
 
+The two demo tasks are bound to `https://yunongdai2005.github.io`. Each has its own 500-call [trial cap](https://4o2.org/docs/trial-cap.md) with no expiration date. All four rules for a group share its cap. Manual review uses zero calls.
+
 ## Stage 2 · Make your own tool in 60 seconds
 
 For different categories, your own GitHub Pages site or an independent quota, open **Need your own categories or your own domain?** at the bottom of the page. The drawer follows your selected group and rule.

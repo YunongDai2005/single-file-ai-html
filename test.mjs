@@ -402,6 +402,7 @@ test("AI is lazy and silent, uses 32 tokens per remaining line, and respects man
   assert.deepEqual(app.configs, [{ task: core.scenes.film.task, prewarm: false, authMode: "silent" }]);
   assert.deepEqual(app.calls.map(call => call.input), starter.slice(1));
   for (const { options } of app.calls) {
+    assert.equal(options.autoAuthorize, false);
     assert.equal(options.maxTokens, 32);
     assert.match(options.operationId, uuid);
   }
@@ -493,6 +494,8 @@ test("two distinct public UUIDs and the right SDK config on GitHub Pages", async
     await app.click("ai");
     assert.deepEqual(app.configs, [{ taskId, prewarm: false, authMode: "silent" }]);
     assert.equal(app.calls.length, 1);
+    assert.equal(app.calls[0].options.autoAuthorize, false);
+    assert.equal(app.calls[0].options.maxTokens, 32);
     assert.equal(app.get("progress").textContent, "1 of 1 sorted");
   }
 });
