@@ -237,22 +237,23 @@
     </section>
 
     <details id="stage2">
-      <summary id="setup-heading">Need your own categories or your own domain? · Turn this into your own 4O2 tool</summary>
-      <p>Share a blank rule link to use any of these eight rules immediately, with no terminal. Make your own tool for different categories, a GitHub Pages site or domain of your own, or an independent quota.</p>
-      <p><a href="https://github.com/YunongDai2005/single-file-ai-html/generate">Use this template on GitHub</a> · <a href="https://4o2.org/register">Create a task in the browser (4o2.org/register)</a></p>
+      <summary id="setup-heading">Need your own categories, offline mode or self-hosting? · Adapt this 4O2 tool</summary>
+      <p>Share a blank rule link to use any of these eight rules immediately, with no terminal. With 4O2 V2, forks on any HTTPS GitHub Pages site work out of the box with no task registration — edit the categories and prompt directly in <code>index.html</code>.</p>
+      <p class="quiet">Under-18 or offline hackathon teams: <strong>Review lines by hand</strong> runs 100% locally in this browser tab with zero network traffic (public shared-pool AI providers restrict under-18 API access). Adult mentors or organizers can also connect a self-hosted Worker via <code>CUSTOM_BASE</code>.</p>
+      <p><a href="https://github.com/YunongDai2005/single-file-ai-html/generate">Use this template on GitHub</a> · <a href="https://4o2.org/docs">Read the 4O2 V2 guide (4o2.org/docs)</a></p>
       <h3 id="command-heading"></h3>
       <p class="status" id="foreign"></p>
       <pre id="command"></pre>
       <button type="button" id="copy-command" class="link">Copy command</button>
       <div id="command-feedback" role="status"></div>
-      <p>Paste the public <code>taskId</code> into <code>CUSTOM_TASK_ID</code> in <code>index.html</code>. Match the page’s labels to your task and keep management credentials private.</p>
+      <p>Edit <code>scenes</code> in <code>index.html</code> to customize the three labels and classification prompt. Keep provider keys out of client HTML.</p>
       <h3>Prefer Cursor, Claude Code, Windsurf or ChatGPT?</h3>
       <pre id="agent-prompt"></pre>
       <button type="button" id="copy-prompt" class="link">Copy prompt for your AI editor</button>
       <div id="prompt-feedback" role="status"></div>
-      <h3>Self-host anytime (<code>4o2 eject</code>)</h3>
-      <p>4O2 includes a built-in shared tier for light tasks, with zero prompt retention at 4O2 and zero lock-in. Generate a self-hosted version with one command, then deploy it to your own Cloudflare Worker with your own provider API key.</p>
-      <pre>npx --yes create-4o2@latest eject</pre>
+      <h3>Self-host anytime (<code>create-4o2 eject</code>)</h3>
+      <p>4O2 includes a built-in shared tier for light tasks (18+ builders), with zero prompt retention at 4O2 and zero lock-in. Generate a self-hosted Worker with one command, deploy it to your own Cloudflare Worker with your own provider API key, and set <code>CUSTOM_BASE</code> (plus <code>connect-src</code> in the CSP meta tag) to your Worker origin.</p>
+      <pre>npx --yes create-4o2@2.0.3 eject</pre>
     </details>
 
     <footer>
@@ -262,10 +263,9 @@
   </main>
 
   <script>
-    const CUSTOM_TASK_ID = "";
+    const DEFAULT_BASE = "https://4o2.org";
+    const CUSTOM_BASE = "";
     const DEMO_ORIGIN = "https://yunongdai2005.github.io";
-    const FILM_DEMO_TASK_ID = "86616ee2-507e-4b08-b1d8-f25c23828a2e";
-    const TABLE_DEMO_TASK_ID = "d06b84e6-35a3-4a67-b111-0ba8a471b5cb";
 
     // Label order is significant: commitment, tentative, unresolved.
     const scenes = {
@@ -354,15 +354,21 @@
       return { lines, notice: warnings.join(" ") };
     }
 
-    function resolveConnection(origin, scene, custom = CUSTOM_TASK_ID) {
-      const id = custom.trim();
-      if (id && id !== FILM_DEMO_TASK_ID && id !== TABLE_DEMO_TASK_ID) return { taskId: id };
-      if (origin === DEMO_ORIGIN) {
-        const taskId = scene === "film" ? FILM_DEMO_TASK_ID : TABLE_DEMO_TASK_ID;
-        return taskId ? { taskId } : null;
-      }
-      if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) return { task: scenes[scene].task };
+    function validOrigin(value) {
+      if (typeof value !== "string" || !value) return null;
+      let parsed;
+      try { parsed = new URL(value); } catch { return null; }
+      if (parsed.origin !== value) return null;
+      if (parsed.protocol === "https:") return parsed.origin;
+      if (parsed.protocol === "http:" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(parsed.hostname)) return parsed.origin;
       return null;
+    }
+
+    function resolveConnection(origin, scene, custom = CUSTOM_BASE) {
+      if (!Object.hasOwn(scenes, scene) || !validOrigin(origin)) return null;
+      const trimmed = typeof custom === "string" ? custom.trim() : "";
+      const base = trimmed ? validOrigin(trimmed) : DEFAULT_BASE;
+      return base ? { base, task: scenes[scene].task, tier: 512 } : null;
     }
 
     function resultLabel(result, scene) {
@@ -420,14 +426,14 @@
     }
 
     function developerText(rule) {
-      const { labels, task } = scenes[rule.scene];
-      const command = 'npx --yes create-4o2@latest --where browser --labels ' + labels.join(",") + ' --task "' + task + '"';
+      const { labels, task, samples } = scenes[rule.scene];
+      const command = "npx --yes create-4o2@2.0.3 ask " + JSON.stringify(task) + " " + JSON.stringify(samples[0]);
       const prompt = [
-        "Fetch https://4o2.org/SKILL.md or, if unavailable, https://4o2.org/.well-known/skills/4o2-connect/SKILL.md.",
-        "Use my rule " + ruleCode(rule) + " as the starting point. Adapt the categories and rules in index.html to my group.",
-        "Run this command with the matching labels and classification prompt:",
+        "Fetch https://4o2.org/.well-known/skills/4o2-connect/SKILL.md or, if unavailable, https://4o2.org/llms.txt.",
+        "Use my rule " + ruleCode(rule) + " as the starting point. Adapt the categories (" + labels.join(",") + ") and classification prompt in index.html to my group.",
+        "Verify the classification prompt from a terminal with:",
         command,
-        "Set CUSTOM_TASK_ID to the returned public taskId. Keep credentials out of Git. Preserve offline review, blank rule links and private review. Test the three labels on my domain."
+        "Keep O4O2.ask(task, line, { base, tier: 512, signal }), lazy SDK loading, offline manual review, blank rule links and private review. Keep provider keys out of Git."
       ].join("\n");
       return { command, prompt };
     }
@@ -566,13 +572,13 @@
       byId("rule-code").textContent = ruleCode(rule);
       byId("json").value = exportRule(rule);
       const { command, prompt } = developerText(rule);
-      byId("command-heading").textContent = "Create a task for " + ruleCode(rule);
+      byId("command-heading").textContent = "Test prompt for " + ruleCode(rule);
       byId("command").textContent = command;
       byId("agent-prompt").textContent = prompt;
       for (const id of ["share", "json", "command", "prompt"]) byId(id + "-feedback").replaceChildren();
       const unavailable = !resolveConnection(location.origin, rule.scene);
       byId("setup-help").hidden = !unavailable;
-      byId("foreign").textContent = unavailable ? "You can review by hand here. To enable AI on your own site, run this command for the selected group." : "";
+      byId("foreign").textContent = unavailable ? "You can review by hand offline here. Serve over HTTPS or localhost to enable AI sorting." : "";
       if (unavailable) byId("stage2").open = true;
     }
 
@@ -702,16 +708,16 @@
       try {
         await loadSDK();
         if (run.signal.aborted) return;
-        const ai = O4O2.connect({ ...config, prewarm: false, authMode: "silent" });
+        if (typeof O4O2?.ask !== "function") throw new Error("SDK unavailable");
         const pending = rows.filter(row => !row.label);
         for (const [i, row] of pending.entries()) {
           status.textContent = "Sorting line " + (i + 1) + " of " + pending.length + "… Tap a category to take over.";
-          const result = await ai.run(row.text, {
-            autoAuthorize: false, maxTokens: 32, signal: run.signal, operationId: crypto.randomUUID()
+          const result = await O4O2.ask(config.task, row.text, {
+            base: config.base, tier: config.tier, signal: run.signal
           });
           if (run.signal.aborted) return;
           const label = resultLabel(result, rule.scene);
-          if (!label || ai.getLastReceipt?.()?.neutralFallback) throw new Error("No matching category");
+          if (!label) throw new Error("No matching category");
           row.label = label;
           renderChecklist();
         }

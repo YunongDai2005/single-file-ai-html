@@ -11,7 +11,6 @@ const path = "/single-file-ai-html/";
 const base = publicOrigin + path;
 const fallback = { version: "v1", scene: "film", tentative: "park", unclaimed: "flag" };
 const labels = { film: ["pledge", "maybe", "open"], table: ["quest", "rumor", "unclear"] };
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const starter = [
   "We need a poster for Friday's screening.",
   "Sam: I might be able to draft the poster after lab.",
@@ -20,9 +19,9 @@ const starter = [
 const plain = value => structuredClone(value); // Compare objects from the script's realm.
 const core = runInNewContext(script.split("// Browser controls.")[0] + `
   ({ scenes, parseRule, ruleCode, ruleURL, exportRule, importRule, splitNotes,
-     resolveConnection, resultLabel, checklist, withLink, previewPairs, developerText,
-     FILM_DEMO_TASK_ID, TABLE_DEMO_TASK_ID, CUSTOM_TASK_ID, DEMO_ORIGIN })
-`, { TextEncoder });
+     validOrigin, resolveConnection, resultLabel, checklist, withLink, previewPairs, developerText,
+     DEFAULT_BASE, CUSTOM_BASE, DEMO_ORIGIN })
+`, { TextEncoder, URL });
 
 const rules = [];
 for (const scene of ["film", "table"]) {
@@ -117,30 +116,49 @@ test("split semicolons, bullets, CRLF and empty rows, cap at eight without break
   assert.match(clipped.notice, /first 8/);
 });
 
-test("only loopback auto-configures, other forks require their own ID", () => {
-  assert.equal(core.CUSTOM_TASK_ID, "");
+test("HTTPS forks and loopback origins work out of the box in V2; opaque/HTTP origins stay offline", () => {
+  assert.equal(core.DEFAULT_BASE, "https://4o2.org");
+  assert.equal(core.CUSTOM_BASE, "");
   assert.equal(core.DEMO_ORIGIN, publicOrigin);
   for (const scene of Object.keys(labels)) {
-    const taskId = scene === "film" ? core.FILM_DEMO_TASK_ID : core.TABLE_DEMO_TASK_ID;
-    for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
-      assert.deepEqual(plain(core.resolveConnection("http://" + host + ":8000", scene)), { task: core.scenes[scene].task });
+    const expected = { base: "https://4o2.org", task: core.scenes[scene].task, tier: 512 };
+    for (const origin of [
+      publicOrigin,
+      "https://other.github.io",
+      "https://team.example.org:8443",
+      "http://localhost:8000",
+      "http://127.0.0.1:8000",
+      "http://[::1]:8000"
+    ]) {
+      assert.deepEqual(plain(core.resolveConnection(origin, scene)), expected);
     }
-    const custom = crypto.randomUUID();
-    for (const url of ["https://other.github.io", "http://localhost:8000", publicOrigin]) {
-      assert.deepEqual(plain(core.resolveConnection(url, scene, " " + custom + " ")), { taskId: custom });
+    assert.deepEqual(
+      plain(core.resolveConnection("https://other.github.io", scene, " https://worker.example.workers.dev ")),
+      { base: "https://worker.example.workers.dev", task: core.scenes[scene].task, tier: 512 }
+    );
+    assert.deepEqual(
+      plain(core.resolveConnection("http://localhost:8000", scene, "http://127.0.0.1:8787")),
+      { base: "http://127.0.0.1:8787", task: core.scenes[scene].task, tier: 512 }
+    );
+    for (const badOrigin of [
+      "null", "file://", "http://yunongdai2005.github.io", "http://other.github.io",
+      "http://localhost.example", "http://127.0.0.1.example", "https://other.github.io/subpath"
+    ]) {
+      assert.equal(core.resolveConnection(badOrigin, scene), null);
     }
-    for (const url of ["null", "https://other.github.io", publicOrigin + ".test", publicOrigin + ":8080",
-        "http://localhost.example", "http://127.0.0.1.example", "http://yunongdai2005.github.io"]) {
-      assert.equal(core.resolveConnection(url, scene), null);
-      assert.equal(core.resolveConnection(url, scene, taskId), null);
+    for (const badCustom of [
+      "http://worker.example.com", "https://worker.example.com/v2", "https://worker.example.com/", "not-a-url"
+    ]) {
+      assert.equal(core.resolveConnection(publicOrigin, scene, badCustom), null);
     }
   }
+  assert.equal(core.resolveConnection(publicOrigin, "__proto__"), null);
 });
 
-test("only a complete matching label is accepted, including SDK outputText-only responses", () => {
+test("only a complete matching label is accepted, including V2 SDK outputText responses", () => {
   for (const [scene, allowed] of Object.entries(labels)) {
     for (const label of allowed) {
-      assert.equal(core.resultLabel({ outputText: " " + label.toUpperCase() + "\n" }, scene), label);
+      assert.equal(core.resultLabel({ outputText: " " + label.toUpperCase() + "\n", op: "1.uuid" }, scene), label);
       assert.equal(core.resultLabel({ outputLabel: label, outputText: label }, scene), label);
     }
     for (const result of [
@@ -199,7 +217,7 @@ class Element {
   click() { if (!this.disabled) return this.onclick(); }
 }
 
-function page({ url = base, run, clipboard = true, mobile = false, failLoad = false } = {}) {
+function page({ url = base, ask, clipboard = true, mobile = false, failLoad = false } = {}) {
   const nodes = new Map();
   for (const [, tag, id, attributes] of html.matchAll(/<(\w+)\b[^>]*?\bid="([^"]+)"([^>]*)>/g)) {
     assert.ok(!nodes.has(id), "duplicate id " + id);
@@ -211,10 +229,10 @@ function page({ url = base, run, clipboard = true, mobile = false, failLoad = fa
     assert.ok(nodes.has(id), "missing #" + id);
     return nodes.get(id);
   }
-  const requests = [], configs = [], calls = [], copies = [], shares = [], events = {};
+  const requests = [], calls = [], copies = [], shares = [], events = {};
   const location = new URL(url);
   const context = {
-    location, TextEncoder, AbortController, crypto, setTimeout, clearTimeout,
+    location, URL, TextEncoder, AbortController, crypto, setTimeout, clearTimeout,
     history: { replaceState(_state, _title, hash) { location.hash = hash; } },
     document: {
       getElementById: get, createElement: tag => new Element(tag),
@@ -223,13 +241,10 @@ function page({ url = base, run, clipboard = true, mobile = false, failLoad = fa
         queueMicrotask(() => {
           if (failLoad) return node.onerror();
           context.O4O2 = {
-            connect(config) {
-              configs.push(plain(config));
-              return { run(input, options) {
-                calls.push({ input, options });
-                assert.ok(run, "unexpected AI run");
-                return run(input, calls.length);
-              } };
+            ask(task, input, options) {
+              calls.push({ task, input, options });
+              assert.ok(ask, "unexpected AI ask");
+              return ask(input, calls.length, task, options);
             }
           };
           node.onload();
@@ -247,7 +262,7 @@ function page({ url = base, run, clipboard = true, mobile = false, failLoad = fa
   context.window = context;
   runInNewContext(script, context);
   return {
-    get, location, requests, configs, calls, copies, shares,
+    get, location, requests, calls, copies, shares,
     click: id => get(id).click(),
     hash(value) { location.hash = value; events.hashchange(); },
     input(text) { get("notes").value = text; get("notes").oninput(); },
@@ -319,16 +334,14 @@ test("DOM manual overrides, global objection, two copies and private review stay
   assert.deepEqual(app.shares, []);
 });
 
-test("DOM foreign fork, JSON, samples, share sheet and developer text work with zero requests", async () => {
-  const app = page({ url: "https://other.github.io/fork/?q=secret#v1.table.ask.hide", mobile: true });
-  assert.ok(app.get("stage2").open);
-  assert.equal(app.get("setup-help").hidden, false);
-  app.get("stage2").open = false;
-  app.click("setup-help");
-  assert.ok(app.get("stage2").open && app.get("setup-heading").focused);
-  assert.equal(app.location.hash, "#v1.table.ask.hide");
-  assert.ok(app.get("ai").disabled);
-  assert.match(app.get("foreign").textContent, /enable AI/);
+test("DOM foreign HTTPS fork works out of the box with V2 ask and zero pre-click requests", async () => {
+  const app = page({
+    url: "https://other.github.io/fork/?q=secret#v1.table.ask.hide",
+    mobile: true,
+    ask: (_, n) => ({ outputText: ["unclear", "rumor", "quest"][n - 1] })
+  });
+  assert.equal(app.get("setup-help").hidden, true);
+  assert.equal(app.get("ai").disabled, false);
   app.click("samples");
   app.click("manual");
   for (const [index, tag] of [2, 1, 0].entries()) app.tags(index)[tag].click();
@@ -338,16 +351,16 @@ test("DOM foreign fork, JSON, samples, share sheet and developer text work with 
   await app.click("share");
   assert.deepEqual(app.shares, [{ url: "https://other.github.io/fork/#v1.table.ask.hide" }]);
   await app.click("copy-command");
-  assert.ok(app.copies[1].includes('--where browser --labels quest,rumor,unclear --task "' + core.scenes.table.task + '"'));
+  assert.ok(app.copies[1].startsWith("npx --yes create-4o2@2.0.3 ask "));
   assert.doesNotMatch(app.copies[1], /[\r\n]/);
   await app.click("copy-prompt");
   assert.match(app.copies[2], /v1\.table\.ask\.hide/);
-  assert.match(app.copies[2], /CUSTOM_TASK_ID/);
+  assert.match(app.copies[2], /O4O2\.ask/);
   assert.ok(app.copies[2].includes(app.copies[1]));
   await app.click("export");
   const json = app.copies[3];
   app.click("film");
-  assert.match(app.get("command").textContent, /--labels pledge,maybe,open/);
+  assert.match(app.get("command").textContent, /pledge/);
   assert.equal(app.get("notes").value, starter.join("\n"));
   app.input("Keep my real draft");
   app.get("json").value = json;
@@ -358,8 +371,12 @@ test("DOM foreign fork, JSON, samples, share sheet and developer text work with 
   app.click("import");
   assert.match(app.get("json-feedback").textContent, /unchanged/);
   assert.equal(app.get("rule-code").textContent, "v1.table.ask.hide");
-  await app.get("ai").onclick();
   assert.deepEqual(app.requests, []);
+  await app.click("ai");
+  assert.deepEqual(app.requests, ["https://4o2.org/4o2.js"]);
+  assert.equal(app.calls.length, 1);
+  assert.equal(app.calls[0].options.base, "https://4o2.org");
+  assert.equal(app.calls[0].options.tier, 512);
 });
 
 test("DOM selectable clipboard fallback clears stale public text after a privacy change", async () => {
@@ -380,11 +397,14 @@ test("DOM selectable clipboard fallback clears stale public text after a privacy
   assert.deepEqual(app.requests, []);
 });
 
-test("a saved HTML file shares neither a workstation path nor an opaque origin", async () => {
+test("a saved file:// HTML file stays offline-only and never leaks workstation paths", async () => {
   const local = { origin: "file://", pathname: "/private/local/index.html" };
   assert.equal(core.ruleURL(fallback, local), base + "#v1.film.park.flag");
   const app = page({ url: "file:///private/local/index.html#v1.film.ask.hide" });
   assert.equal(app.get("local-link").hidden, false);
+  assert.equal(app.get("setup-help").hidden, false);
+  assert.ok(app.get("stage2").open);
+  assert.equal(app.get("ai").disabled, true);
   await app.click("share");
   assert.equal(app.copies[0], base + "#v1.film.ask.hide");
   assert.deepEqual(app.requests, []);
@@ -392,21 +412,20 @@ test("a saved HTML file shares neither a workstation path nor an opaque origin",
 
 const localhost = "http://localhost:8000/";
 
-test("AI is lazy and silent, uses 32 tokens per remaining line, and respects manual choices", async () => {
-  const app = page({ url: localhost, run: (_, n) => ({ outputLabel: ["maybe", "pledge"][n - 1] }) });
+test("AI is lazy, calls V2 O4O2.ask with tier 512 per remaining line, and respects manual choices", async () => {
+  const app = page({ url: localhost, ask: (_, n) => ({ outputText: ["maybe", "pledge"][n - 1] }) });
   app.click("manual");
   app.tags(0)[2].click();
   assert.deepEqual(app.requests, []);
   await app.click("ai");
   assert.deepEqual(app.requests, ["https://4o2.org/4o2.js"]);
-  assert.deepEqual(app.configs, [{ task: core.scenes.film.task, prewarm: false, authMode: "silent" }]);
   assert.deepEqual(app.calls.map(call => call.input), starter.slice(1));
-  for (const { options } of app.calls) {
-    assert.equal(options.autoAuthorize, false);
-    assert.equal(options.maxTokens, 32);
-    assert.match(options.operationId, uuid);
+  for (const { task, options } of app.calls) {
+    assert.equal(task, core.scenes.film.task);
+    assert.equal(options.base, "https://4o2.org");
+    assert.equal(options.tier, 512);
+    assert.ok(options.signal instanceof AbortSignal);
   }
-  assert.notEqual(app.calls[0].options.operationId, app.calls[1].options.operationId);
   assert.match(app.get("checklist").textContent, /Still unclaimed/);
   assert.equal(app.get("progress").textContent, "3 of 3 sorted");
   app.tags(1)[0].click();
@@ -414,16 +433,16 @@ test("AI is lazy and silent, uses 32 tokens per remaining line, and respects man
   assert.equal(app.calls.length, 2);
 });
 
-test("empty input, failed SDK, bad labels, neutral replies and 429 never auto-select a category", async () => {
+test("empty input, failed SDK, bad labels and 429 never auto-select a category", async () => {
   const empty = page({ url: localhost + "#v1.table.park.flag" });
   await empty.click("ai");
   assert.deepEqual(empty.requests, []);
   assert.match(empty.get("status").textContent, /Paste a line/);
   for (const options of [
     { failLoad: true },
-    { run: () => ({ outputText: "unknown" }) },
-    { run: () => ({ outputText: "pledge", neutralFallback: true }) },
-    { run: () => { throw Object.assign(new Error(), { status: 429, retryAfterSeconds: 8 }); } }
+    { ask: () => ({ outputText: "unknown" }) },
+    { ask: () => ({ outputText: "pledge\nmaybe" }) },
+    { ask: () => { throw Object.assign(new Error("4O2 429"), { status: 429, retryAfterSeconds: 8 }); } }
   ]) {
     const app = page({ url: localhost, ...options });
     await app.click("ai");
@@ -439,9 +458,9 @@ test("empty input, failed SDK, bad labels, neutral replies and 429 never auto-se
 });
 
 test("429 preserves delivered rows and reports the retry time without sending the rest", async () => {
-  const app = page({ url: localhost, run: (_, n) => {
+  const app = page({ url: localhost, ask: (_, n) => {
     if (n === 1) return { outputText: "open" };
-    throw Object.assign(new Error(), { status: 429, retryAfterSeconds: 12 });
+    throw Object.assign(new Error("4O2 429"), { status: 429, retryAfterSeconds: 12 });
   } });
   await app.click("ai");
   assert.equal(app.calls.length, 2);
@@ -454,14 +473,14 @@ test("429 preserves delivered rows and reports the retry time without sending th
 test("manual takeover, draft edits, scene changes and incoming links cancel pending work", async () => {
   for (const action of ["tag", "input", "scene", "hash"]) {
     const response = Promise.withResolvers(), started = Promise.withResolvers();
-    const app = page({ url: localhost, run: () => { started.resolve(); return response.promise; } });
+    const app = page({ url: localhost, ask: () => { started.resolve(); return response.promise; } });
     const sorting = app.click("ai");
     await started.promise;
     if (action === "tag") app.tags(0)[2].click();
     if (action === "input") app.input("Edited draft");
     if (action === "scene") app.click("table");
     if (action === "hash") app.hash("#v1.film.ask.hide");
-    response.resolve({ outputLabel: "pledge" });
+    response.resolve({ outputText: "pledge" });
     await sorting;
     assert.ok(app.calls[0].options.signal.aborted);
     assert.equal(app.calls.length, 1);
@@ -471,31 +490,34 @@ test("manual takeover, draft edits, scene changes and incoming links cancel pend
   }
 });
 
-test("static hygiene, no eager remote assets or unsafe HTML sinks", () => {
-  const sources = [html, read("README.md"), read("test.mjs")];
+test("static hygiene: zero dead V1 links, no eager remote assets or unsafe HTML sinks", () => {
+  const readme = read("README.md");
+  const sources = [html, readme, read("test.mjs")];
   const holder = read("LICENSE").match(/Copyright \(c\) \d+ (.+)/)[1].trim();
   for (const source of sources) assert.ok(!source.toLowerCase().includes(holder.toLowerCase()));
   assert.doesNotMatch(html, /innerHTML|outerHTML|insertAdjacentHTML|document\.write\(|\beval\(/i);
   assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href=["'](?:https?:)?\/\/|@import|ownerToken|Authorization:\s*Bearer/i);
-  assert.match(script, /O4O2\.connect\(\{[^}]*prewarm: false, authMode: "silent"/);
+  for (const doc of [html, readme]) {
+    assert.doesNotMatch(doc, /O4O2\.connect|CUSTOM_TASK_ID|4o2\.org\/register|4o2\.org\/pool|trial-cap\.md|--where browser/i);
+  }
+  assert.match(script, /O4O2\.ask\(config\.task,\s*row\.text/);
   assert.match(html, /<details id="stage2">/);
-  assert.match(html, /npx --yes create-4o2@latest eject/);
+  assert.match(html, /npx --yes create-4o2@2\.0\.3 eject/);
   assert.match(html, /#v1\.table\.ask\.hide/);
 });
 
-test("two distinct public UUIDs and the right SDK config on GitHub Pages", async () => {
-  assert.match(core.FILM_DEMO_TASK_ID, uuid);
-  assert.match(core.TABLE_DEMO_TASK_ID, uuid);
-  assert.notEqual(core.FILM_DEMO_TASK_ID, core.TABLE_DEMO_TASK_ID);
-  for (const [scene, taskId] of [["film", core.FILM_DEMO_TASK_ID], ["table", core.TABLE_DEMO_TASK_ID]]) {
-    assert.deepEqual(plain(core.resolveConnection(publicOrigin, scene)), { taskId });
-    const app = page({ url: base + "#v1." + scene + ".ask.hide", run: () => ({ outputText: labels[scene][1] }) });
+test("both scenes invoke V2 O4O2.ask with their scene task on GitHub Pages", async () => {
+  for (const scene of ["film", "table"]) {
+    assert.deepEqual(plain(core.resolveConnection(publicOrigin, scene)), {
+      base: "https://4o2.org", task: core.scenes[scene].task, tier: 512
+    });
+    const app = page({ url: base + "#v1." + scene + ".ask.hide", ask: () => ({ outputText: labels[scene][1] }) });
     app.input("one line");
     await app.click("ai");
-    assert.deepEqual(app.configs, [{ taskId, prewarm: false, authMode: "silent" }]);
     assert.equal(app.calls.length, 1);
-    assert.equal(app.calls[0].options.autoAuthorize, false);
-    assert.equal(app.calls[0].options.maxTokens, 32);
+    assert.equal(app.calls[0].task, core.scenes[scene].task);
+    assert.equal(app.calls[0].options.base, "https://4o2.org");
+    assert.equal(app.calls[0].options.tier, 512);
     assert.equal(app.get("progress").textContent, "1 of 1 sorted");
   }
 });
