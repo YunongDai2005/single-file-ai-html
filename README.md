@@ -28,16 +28,14 @@ These eight links carry only the four settings. You can also copy and import the
 
 Manual review, previews, rule changes and copying work 100% offline once the page is open. The page loads [the 4O2 V2 browser SDK](https://4o2.org/4o2.js) only when you explicitly click **Sort with AI**. Each submitted line is sent with `tier: 512` through 4O2 to an upstream model provider. Use player-visible notes and choose manual review for lines you want to keep in the tab. The private review setting controls what goes into the group message.
 
-[4O2’s built-in shared pool](https://4o2.org/docs) covers light public interactive tasks for adult (18+) builders, and 4O2 [stores no inference prompts](https://4o2.org/privacy). The page accepts only an exact matching category label; whenever shared capacity is busy or offline, you can finish any remaining lines by hand immediately.
-
-> **For under-18 or offline hackathon teams**: Upstream public-pool model providers restrict under-18 API traffic. Younger builders (or offline demos) can use **Review lines by hand** and all rule-remixing/sharing features completely offline with zero network calls, or point `CUSTOM_BASE` at a mentor- or organizer-hosted Worker endpoint.
+[4O2’s built-in shared pool](https://4o2.org/docs) covers light public interactive tasks, and 4O2 [stores no inference prompts](https://4o2.org/privacy). The page accepts only an exact matching category label; whenever shared capacity is busy or offline, you can finish any remaining lines by hand immediately.
 
 ## Stage 2 · Make your own tool in 60 seconds
 
 With 4O2 V2, there is **no task ID registration step** — forks deployed to any HTTPS GitHub Pages site work immediately.
 
 1. [Use this template](https://github.com/YunongDai2005/single-file-ai-html/generate) and open `index.html`.
-2. Edit `scenes` (`labels`, `task` and checklist prefixes) directly in `index.html`, or open **Need your own categories, offline mode or self-hosting?** at the bottom of the page and click **Copy prompt for your AI editor** (includes the [4O2 V2 skill guide](https://4o2.org/.well-known/skills/4o2-connect/SKILL.md)).
+2. Edit `scenes` (`labels`, `task` and checklist prefixes) directly in `index.html`, or open **Need your own categories or your own domain?** at the bottom of the page and click **Copy prompt for your AI editor** (includes the [4O2 V2 skill guide](https://4o2.org/.well-known/skills/4o2-connect/SKILL.md)).
 3. Test your classification prompt from any terminal with Node 22+:
 
 ```sh

@@ -237,9 +237,8 @@
     </section>
 
     <details id="stage2">
-      <summary id="setup-heading">Need your own categories, offline mode or self-hosting? · Adapt this 4O2 tool</summary>
+      <summary id="setup-heading">Need your own categories or your own domain? · Adapt this 4O2 tool</summary>
       <p>Share a blank rule link to use any of these eight rules immediately, with no terminal. With 4O2 V2, forks on any HTTPS GitHub Pages site work out of the box with no task registration — edit the categories and prompt directly in <code>index.html</code>.</p>
-      <p class="quiet">Under-18 or offline hackathon teams: <strong>Review lines by hand</strong> runs 100% locally in this browser tab with zero network traffic (public shared-pool AI providers restrict under-18 API access). Adult mentors or organizers can also connect a self-hosted Worker via <code>CUSTOM_BASE</code>.</p>
       <p><a href="https://github.com/YunongDai2005/single-file-ai-html/generate">Use this template on GitHub</a> · <a href="https://4o2.org/docs">Read the 4O2 V2 guide (4o2.org/docs)</a></p>
       <h3 id="command-heading"></h3>
       <p class="status" id="foreign"></p>
@@ -252,7 +251,7 @@
       <button type="button" id="copy-prompt" class="link">Copy prompt for your AI editor</button>
       <div id="prompt-feedback" role="status"></div>
       <h3>Self-host anytime (<code>create-4o2 eject</code>)</h3>
-      <p>4O2 includes a built-in shared tier for light tasks (18+ builders), with zero prompt retention at 4O2 and zero lock-in. Generate a self-hosted Worker with one command, deploy it to your own Cloudflare Worker with your own provider API key, and set <code>CUSTOM_BASE</code> (plus <code>connect-src</code> in the CSP meta tag) to your Worker origin.</p>
+      <p>4O2 includes a built-in shared tier for light tasks, with zero prompt retention at 4O2 and zero lock-in. When a project outgrows the shared pool, generate a standalone Worker anytime with one command.</p>
       <pre>npx --yes create-4o2@2.0.3 eject</pre>
     </details>
 
